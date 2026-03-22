@@ -1,849 +1,543 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>VoxelForest VR – Minecraft-Style A-Frame Game</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<title>VoxelForest VR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow:hidden;background:#000;font-family:'Courier New',monospace}
 
-  <!-- A-Frame -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/aframe/1.5.0/aframe.min.js"></script>
-  <!-- A-Frame Extras (physics, movement) -->
-  <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.4.0/dist/aframe-extras.min.js"></script>
-  <!-- Physics (cannon.js via aframe-physics-system) -->
-  <script src="https://cdn.jsdelivr.net/gh/nicktindall/cyclon.p2p-aframe@main/dist/aframe-physics-system.min.js" 
-    onerror="console.warn('physics cdn failed')"></script>
+#loading-screen{
+  position:fixed;inset:0;background:#0d1a0d;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:9999;transition:opacity 1s ease;
+}
+#loading-screen h1{color:#5dde3a;font-size:2.8rem;letter-spacing:6px;text-shadow:0 0 40px #5dde3aaa}
+#loading-screen p{color:#88cc66;margin-top:1rem;font-size:0.95rem}
+.bar-wrap{width:320px;height:10px;background:#1a2e1a;border:1px solid #3a6a3a;border-radius:2px;margin-top:1.6rem;overflow:hidden}
+.bar-fill{height:100%;width:0;background:linear-gradient(90deg,#2a8a00,#5dde3a);border-radius:2px;transition:width 0.3s}
+#load-status{color:#5dde3a88;font-size:0.8rem;margin-top:0.6rem}
 
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { overflow: hidden; background: #000; font-family: 'Courier New', monospace; }
+#crosshair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  color:#ffffffcc;font-size:20px;z-index:200;pointer-events:none;
+  text-shadow:0 0 4px #000,0 0 4px #000}
 
-    #loading-screen {
-      position: fixed; inset: 0; background: #0a0a0a;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      z-index: 9999; transition: opacity 0.8s;
-    }
-    #loading-screen h1 {
-      color: #5dde3a; font-size: 3rem; letter-spacing: 4px;
-      text-shadow: 0 0 30px #5dde3a88;
-      font-family: 'Courier New', monospace;
-    }
-    #loading-screen p { color: #aaa; margin-top: 1rem; font-size: 1rem; }
-    .loading-bar { width: 300px; height: 8px; background: #222; border-radius: 4px; margin-top: 1.5rem; overflow: hidden; }
-    .loading-fill { height: 100%; background: linear-gradient(90deg,#5dde3a,#38b800); border-radius: 4px; animation: load 2s ease-in-out forwards; }
-    @keyframes load { from{width:0} to{width:100%} }
+#hud{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
+  display:flex;gap:3px;z-index:200;pointer-events:none}
+.slot{width:54px;height:54px;border:2px solid #555;background:rgba(0,0,0,0.65);
+  border-radius:3px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;color:#fff;font-size:9px;position:relative}
+.slot.active{border-color:#fff;box-shadow:0 0 10px #ffffff66}
+.slot .ico{font-size:20px;line-height:1}
+.slot .cnt{position:absolute;bottom:2px;right:4px;font-size:11px;font-weight:bold;text-shadow:1px 1px #000}
 
-    #hud {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 4px; z-index: 100; pointer-events: none;
-    }
-    .slot {
-      width: 52px; height: 52px; border: 3px solid #555;
-      background: rgba(0,0,0,0.6); border-radius: 4px;
-      display: flex; align-items: center; justify-content: center;
-      color: #fff; font-size: 10px; text-align: center; line-height: 1.2;
-      position: relative;
-    }
-    .slot.active { border-color: #fff; box-shadow: 0 0 8px #fff8; }
-    .slot .count {
-      position: absolute; bottom: 2px; right: 4px;
-      font-size: 11px; color: #fff; font-weight: bold; text-shadow: 1px 1px #000;
-    }
-    .slot-icon { font-size: 22px; }
+#info{position:fixed;top:14px;left:14px;color:#5dde3a;font-size:12px;z-index:200;
+  pointer-events:none;line-height:2;text-shadow:0 0 8px #5dde3a66}
 
-    #crosshair {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
-      color: white; font-size: 24px; z-index: 100; pointer-events: none;
-      text-shadow: 0 0 3px #000;
-    }
+#hint{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);
+  color:#fff;font-size:13px;z-index:200;pointer-events:none;
+  background:rgba(0,0,0,0.55);padding:5px 14px;border-radius:16px;
+  transition:opacity 0.4s;opacity:0;white-space:nowrap}
+#hint.on{opacity:1}
 
-    #info-panel {
-      position: fixed; top: 20px; left: 20px; color: #5dde3a;
-      font-size: 13px; z-index: 100; pointer-events: none;
-      text-shadow: 0 0 6px #5dde3a88;
-      line-height: 1.8;
-    }
-
-    #action-hint {
-      position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
-      color: #ffffffcc; font-size: 14px; z-index: 100; pointer-events: none;
-      background: rgba(0,0,0,0.5); padding: 6px 14px; border-radius: 20px;
-      transition: opacity 0.5s; opacity: 0;
-    }
-    #action-hint.show { opacity: 1; }
-
-    #inventory-panel {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
-      background: rgba(10,10,10,0.95); border: 2px solid #5dde3a;
-      border-radius: 8px; padding: 20px; z-index: 200;
-      color: #5dde3a; min-width: 280px; display: none;
-      font-family: 'Courier New', monospace;
-    }
-    #inventory-panel h2 { margin-bottom: 12px; letter-spacing: 2px; }
-    .inv-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #333; }
-    #close-inv { margin-top: 14px; background: #5dde3a; color: #000; border: none; padding: 6px 16px; border-radius: 4px; cursor: pointer; font-family: inherit; font-weight: bold; }
-  </style>
+#inv-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:#0a140a;border:2px solid #5dde3a;border-radius:6px;padding:22px;
+  z-index:500;color:#5dde3a;min-width:260px;display:none}
+#inv-panel h2{letter-spacing:3px;margin-bottom:14px;font-size:1rem}
+.inv-row{display:flex;justify-content:space-between;padding:5px 0;
+  border-bottom:1px solid #1e3e1e;font-size:13px}
+#inv-close{margin-top:16px;background:#5dde3a;color:#000;border:none;
+  padding:7px 18px;border-radius:3px;cursor:pointer;font-family:'Courier New',monospace;
+  font-weight:bold;width:100%}
+</style>
 </head>
 <body>
 
-<!-- Loading Screen -->
 <div id="loading-screen">
-  <h1>🌲 VOXEL FOREST</h1>
-  <p>Entering the biome… click to lock mouse after load</p>
-  <div class="loading-bar"><div class="loading-fill"></div></div>
+  <h1>🌲 VOXELFOREST</h1>
+  <p>Entering the Forest Biome…</p>
+  <div class="bar-wrap"><div class="bar-fill" id="bar"></div></div>
+  <div id="load-status">Initialising…</div>
 </div>
 
-<!-- HUD -->
 <div id="crosshair">+</div>
-<div id="info-panel">
+<div id="info">
   <div>🌲 FOREST BIOME</div>
-  <div id="pos-display">POS: 0, 0, 0</div>
-  <div id="wood-count">🪵 Wood: 0</div>
-  <div id="mob-status">🐺 Mobs: active</div>
-  <div style="margin-top:6px;font-size:11px;color:#aaa">
-    [E] Interact / Chop<br>
-    [F] Collect nearby items<br>
-    [I] Inventory<br>
-    [WASD] Move | [Space] Jump<br>
-    Click to lock mouse
+  <div id="dpos">POS: 0, 0, 0</div>
+  <div id="dwood">🪵 Wood: 0</div>
+  <div id="dmobs">🐾 Mobs: 18</div>
+  <div style="margin-top:4px;color:#5dde3a99;font-size:11px">
+    [E / Click] Chop &amp; Collect<br>
+    [F] Collect nearby<br>
+    [I] Inventory &nbsp;·&nbsp; [WASD] Move<br>
+    Click canvas to lock mouse
   </div>
 </div>
-
-<div id="action-hint" id="action-hint"></div>
+<div id="hint"></div>
 
 <div id="hud">
-  <div class="slot active" id="slot-0"><span class="slot-icon">🪓</span><span class="count" id="axe-ct">1</span></div>
-  <div class="slot" id="slot-1"><span class="slot-icon">🪵</span><span class="count" id="wood-ct">0</span></div>
-  <div class="slot" id="slot-2"><span class="slot-icon">🥩</span><span class="count" id="food-ct">0</span></div>
-  <div class="slot" id="slot-3"><span class="slot-icon">🌿</span><span class="count" id="leaf-ct">0</span></div>
-  <div class="slot" id="slot-4"><span class="slot-icon">🪨</span><span class="count" id="stone-ct">0</span></div>
+  <div class="slot active"><span class="ico">🪓</span><span style="font-size:8px">Axe</span><span class="cnt">1</span></div>
+  <div class="slot"><span class="ico">🪵</span><span style="font-size:8px">Wood</span><span class="cnt" id="hwd">0</span></div>
+  <div class="slot"><span class="ico">🌿</span><span style="font-size:8px">Leaf</span><span class="cnt" id="hlf">0</span></div>
+  <div class="slot"><span class="ico">🪨</span><span style="font-size:8px">Stone</span><span class="cnt" id="hst">0</span></div>
+  <div class="slot"><span class="ico">🥩</span><span style="font-size:8px">Meat</span><span class="cnt" id="hmt">0</span></div>
 </div>
 
-<div id="inventory-panel">
+<div id="inv-panel">
   <h2>📦 INVENTORY</h2>
   <div class="inv-row"><span>🪓 Axe</span><span>1</span></div>
-  <div class="inv-row"><span>🪵 Wood Blocks</span><span id="inv-wood">0</span></div>
-  <div class="inv-row"><span>🌿 Leaves</span><span id="inv-leaf">0</span></div>
-  <div class="inv-row"><span>🥩 Meat</span><span id="inv-food">0</span></div>
-  <div class="inv-row"><span>🪨 Stone</span><span id="inv-stone">0</span></div>
-  <button id="close-inv" onclick="toggleInventory()">CLOSE [I]</button>
+  <div class="inv-row"><span>🪵 Wood Blocks</span><span id="iwd">0</span></div>
+  <div class="inv-row"><span>🌿 Leaves</span><span id="ilf">0</span></div>
+  <div class="inv-row"><span>🪨 Stone</span><span id="ist">0</span></div>
+  <div class="inv-row"><span>🥩 Meat</span><span id="imt">0</span></div>
+  <button id="inv-close" onclick="closeInv()">CLOSE [I]</button>
 </div>
 
-<!-- A-FRAME SCENE -->
 <a-scene
-  id="main-scene"
-  fog="type: exponential; color: #87CEEB; density: 0.02"
-  background="color: #87CEEB"
-  renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true"
-  physics="debug: false; gravity: -9.8"
-  vr-mode-ui="enabled: true"
-  loading-screen="enabled: false"
+  id="scene"
+  fog="type:exponential; color:#8fd8a0; density:0.018"
+  renderer="antialias:true; colorManagement:true"
+  vr-mode-ui="enabled:true"
+  loading-screen="enabled:false"
+  embedded
 >
+  <a-sky color="#7ec8e3"></a-sky>
 
-  <!-- ASSETS -->
-  <a-assets>
-    <!-- Procedural textures via canvas -->
-  </a-assets>
-
-  <!-- LIGHTING -->
-  <a-light type="ambient" color="#b8d4ff" intensity="0.6"></a-light>
-  <a-light type="directional" color="#fff9e0" intensity="1.2"
-    position="30 60 20" cast-shadow="true"
-    shadow-camera-far="150" shadow-camera-left="-60" shadow-camera-right="60"
-    shadow-camera-top="60" shadow-camera-bottom="-60"
+  <a-light type="ambient"     color="#c8dff0" intensity="0.7"></a-light>
+  <a-light type="directional" color="#fff8e0" intensity="1.1"
+    position="40 80 30" cast-shadow="true"
+    shadow-camera-left="-70" shadow-camera-right="70"
+    shadow-camera-top="70"   shadow-camera-bottom="-70"
     shadow-map-height="2048" shadow-map-width="2048">
   </a-light>
-  <a-light type="hemisphere" color="#87ceeb" ground-color="#4a7c20" intensity="0.5"></a-light>
+  <a-light type="hemisphere" color="#87ceeb" ground-color="#3a6e1a" intensity="0.45"></a-light>
 
-  <!-- SUN -->
-  <a-sphere id="sun" position="80 80 -100" radius="8" color="#FFF5C0" 
-    material="emissive:#FFF5C0; emissiveIntensity:1; shader:flat">
+  <a-sphere position="100 120 -150" radius="12"
+    material="color:#fffde0; emissive:#fffde0; emissiveIntensity:1; shader:flat">
   </a-sphere>
 
-  <!-- SKYBOX – gradient dome -->
-  <a-sky color="#87CEEB"></a-sky>
+  <a-plane id="ground" rotation="-90 0 0" width="200" height="200"
+    material="color:#4a8020; roughness:0.95" shadow="receive:true">
+  </a-plane>
 
-  <!-- CLOUDS -->
-  <a-entity id="clouds"></a-entity>
+  <a-entity id="c-terrain"></a-entity>
+  <a-entity id="c-trees"></a-entity>
+  <a-entity id="c-mobs"></a-entity>
+  <a-entity id="c-drops"></a-entity>
+  <a-entity id="c-clouds"></a-entity>
 
-  <!-- TERRAIN GROUP -->
-  <a-entity id="terrain"></a-entity>
-
-  <!-- TREES GROUP -->
-  <a-entity id="trees"></a-entity>
-
-  <!-- MOBS GROUP -->
-  <a-entity id="mobs"></a-entity>
-
-  <!-- DROPPED ITEMS GROUP -->
-  <a-entity id="dropped-items"></a-entity>
-
-  <!-- PLACED BLOCKS -->
-  <a-entity id="placed-blocks"></a-entity>
-
-  <!-- PLAYER -->
-  <a-entity id="player"
-    position="0 2 0"
-    movement-controls="speed: 0.12; fly: false; constrainToNavMesh: false"
-    look-controls="pointerLockEnabled: true; reverseMouseDrag: false"
-    kinematic-body
-  >
-    <!-- Camera at eye level -->
-    <a-camera id="player-camera"
-      position="0 1.6 0"
-      near="0.05" far="300"
-      fov="75"
-    >
-      <!-- Hand / tool -->
-      <a-entity id="tool-hand"
-        position="0.4 -0.35 -0.6"
-        rotation="-10 15 5"
-        geometry="primitive: box; width: 0.08; height: 0.08; depth: 0.5"
-        material="color: #8B6914; roughness: 0.8"
-      ></a-entity>
+  <a-entity id="player" position="0 0 0">
+    <a-camera id="cam" position="0 1.65 0"
+      wasd-controls="acceleration:28; fly:false"
+      look-controls="pointerLockEnabled:true"
+      fov="75" near="0.05" far="280">
+      <a-box position="0.38 -0.32 -0.55" rotation="-10 20 5"
+        width="0.07" height="0.07" depth="0.44"
+        material="color:#8B6030; roughness:0.85">
+      </a-box>
     </a-camera>
   </a-entity>
-
 </a-scene>
 
 <script>
-// ============================================================
-//  GAME STATE
-// ============================================================
-const state = {
-  inventory: { wood: 0, leaf: 0, food: 0, stone: 0 },
-  trees: [],       // { el, health, stump }
-  mobs: [],        // { el, type, vx, vz, hp }
-  droppedItems: [],// { el, type, amt }
-  placedBlocks: [],
-  interactRange: 5,
-  chopCooldown: false,
-  inventoryOpen: false,
-  woodCount: 0,
-};
+// ── STATE ─────────────────────────────────────────────────────
+const INV  = {wood:0, leaf:0, stone:0, meat:0};
+const TREES = [], MOBS = [], DROPS = [];
+let chopCD = false, invOpen = false, gameReady = false, lastT = 0;
 
-let playerEl, cameraEl, terrainEl, treesEl, mobsEl, droppedEl;
-let animFrame;
+// ── LOADING BAR ───────────────────────────────────────────────
+function setLoad(pct, msg){
+  document.getElementById('bar').style.width = pct + '%';
+  document.getElementById('load-status').textContent = msg;
+}
 
-// ============================================================
-//  INIT after scene loads
-// ============================================================
-document.querySelector('a-scene').addEventListener('loaded', () => {
-  playerEl   = document.getElementById('player');
-  cameraEl   = document.getElementById('player-camera');
-  terrainEl  = document.getElementById('terrain');
-  treesEl    = document.getElementById('trees');
-  mobsEl     = document.getElementById('mobs');
-  droppedEl  = document.getElementById('dropped-items');
-
-  buildTerrain();
-  buildClouds();
-  spawnTrees(40);
-  spawnMobs();
-  spawnRocks();
-  startGameLoop();
-
-  // Hide loading screen
-  setTimeout(() => {
+// ── BOOT ──────────────────────────────────────────────────────
+function boot(){
+  if(gameReady) return;
+  gameReady = true;
+  setLoad(15,  'Building terrain…');  buildTerrain();
+  setLoad(40,  'Planting trees…');    spawnTrees(40);
+  setLoad(62,  'Spawning mobs…');     spawnMobs();
+  setLoad(78,  'Placing rocks…');     spawnRocks();
+  setLoad(90,  'Building clouds…');   buildClouds();
+  setLoad(100, 'Ready! 🌲');
+  setTimeout(()=>{
     const ls = document.getElementById('loading-screen');
-    ls.style.opacity = 0;
-    setTimeout(() => ls.style.display = 'none', 800);
-  }, 2200);
-});
+    ls.style.opacity = '0';
+    setTimeout(()=>{ ls.style.display = 'none'; startLoop(); }, 900);
+  }, 350);
+}
 
-// ============================================================
-//  TERRAIN – Minecraft-style flat grass with dirt edges
-// ============================================================
-function buildTerrain() {
-  // Main ground plane
-  const ground = document.createElement('a-plane');
-  ground.setAttribute('rotation', '-90 0 0');
-  ground.setAttribute('width', '200');
-  ground.setAttribute('height', '200');
-  ground.setAttribute('material', 'color: #4a7c20; roughness: 0.9; metalness:0');
-  ground.setAttribute('shadow', 'receive: true');
-  ground.setAttribute('static-body', '');
-  terrainEl.appendChild(ground);
+// Three triggers so it always fires
+document.getElementById('scene').addEventListener('loaded', boot);
+window.addEventListener('load', ()=> setTimeout(()=>{ if(!gameReady) boot(); }, 1500));
+setTimeout(()=>{ if(!gameReady) boot(); }, 5000);
 
-  // Scattered grass tufts
-  for (let i = 0; i < 120; i++) {
-    const x = rnd(-80, 80), z = rnd(-80, 80);
-    makeBlock(terrainEl, x, -0.25, z, 1, 1, 0.5, '#3d6e18', false);
+// ── TERRAIN ───────────────────────────────────────────────────
+function buildTerrain(){
+  const ct = document.getElementById('c-terrain');
+  for(let i=0;i<80;i++) addBox(ct, rnd(-75,75),-0.22,rnd(-75,75), rnd(0.6,1.5),0.45,rnd(0.6,1.5), '#3a6e10');
+  for(let i=0;i<14;i++) addBox(ct, rnd(-60,60),-0.04,rnd(-60,60), rnd(2,5),0.08,rnd(2,4), '#5e3010');
+
+  const pond = mk('a-cylinder', ct);
+  setAttrs(pond,{position:'20 0.04 -18', radius:'7', height:'0.1',
+    material:'color:#1a66cc; opacity:0.8; transparent:true; roughness:0.05; metalness:0.4'});
+  for(let i=0;i<4;i++){
+    const lp = mk('a-cylinder', ct);
+    setAttrs(lp,{position:`${18+rnd(-4,4)} 0.1 ${-18+rnd(-4,4)}`, radius:'0.5', height:'0.05',
+      material:'color:#2d8a2d; roughness:1'});
   }
-
-  // Dirt patches
-  for (let i = 0; i < 20; i++) {
-    const x = rnd(-60, 60), z = rnd(-60, 60);
-    makeBlock(terrainEl, x, -0.1, z, rnd(2,4), 0.05, rnd(2,4), '#6b3a1f', false);
-  }
-
-  // Borders – deep cliff walls (Minecraft void edge feel)
-  const walls = [
-    { x:0, z:-90, ry:0 }, { x:0, z:90, ry:180 },
-    { x:-90, z:0, ry:90 }, { x:90, z:0, ry:-90 }
-  ];
-  walls.forEach(w => {
-    const wall = document.createElement('a-plane');
-    wall.setAttribute('position', `${w.x} 5 ${w.z}`);
-    wall.setAttribute('rotation', `0 ${w.ry} 0`);
-    wall.setAttribute('width', '180'); wall.setAttribute('height', '20');
-    wall.setAttribute('material', 'color:#2a1a0a; roughness:1; side:front');
-    wall.setAttribute('static-body', '');
-    terrainEl.appendChild(wall);
+  // World border cliffs
+  [[-90,0,0],[90,0,180],[0,-90,90],[0,90,-90]].forEach(([x,z,ry])=>{
+    const w = mk('a-plane', ct);
+    setAttrs(w,{position:`${x} 6 ${z}`, rotation:`0 ${ry} 0`, width:'190', height:'22',
+      material:'color:#1a0e06; roughness:1; side:front'});
   });
-
-  // Pond
-  const pond = document.createElement('a-cylinder');
-  pond.setAttribute('position', '15 0.02 -20');
-  pond.setAttribute('radius', '6'); pond.setAttribute('height', '0.08');
-  pond.setAttribute('material', 'color:#1a6ecc; opacity:0.82; transparent:true; roughness:0.1; metalness:0.3');
-  pond.setAttribute('static-body', '');
-  terrainEl.appendChild(pond);
 }
 
-// ============================================================
-//  CLOUDS
-// ============================================================
-function buildClouds() {
-  const cloudsEl = document.getElementById('clouds');
-  for (let i = 0; i < 18; i++) {
-    const g = document.createElement('a-entity');
-    g.setAttribute('position', `${rnd(-80,80)} ${rnd(22,34)} ${rnd(-80,80)}`);
-    const count = Math.floor(rnd(3,7));
-    for (let j = 0; j < count; j++) {
-      const b = document.createElement('a-box');
-      b.setAttribute('position', `${rnd(-3,3)} ${rnd(-0.5,0.5)} ${rnd(-1.5,1.5)}`);
-      b.setAttribute('width', rnd(3,7)); b.setAttribute('height', rnd(1,2.5)); b.setAttribute('depth', rnd(2,5));
-      b.setAttribute('material', 'color:#ffffff; opacity:0.88; transparent:true; roughness:1; shader:flat');
-      b.setAttribute('shadow', 'cast:false; receive:false');
-      g.appendChild(b);
-    }
-    cloudsEl.appendChild(g);
-  }
-}
-
-// ============================================================
-//  TREES – Minecraft-style log + leaf
-// ============================================================
-function spawnTrees(count) {
-  for (let i = 0; i < count; i++) {
+// ── TREES ─────────────────────────────────────────────────────
+function spawnTrees(n){
+  const ct = document.getElementById('c-trees');
+  for(let i=0;i<n;i++){
     let x, z;
-    do { x = rnd(-70, 70); z = rnd(-70, 70); }
-    while (Math.hypot(x, z) < 6); // keep away from spawn
+    do{ x = rnd(-72,72); z = rnd(-72,72); } while(Math.hypot(x,z) < 7);
+    const birch  = Math.random() < 0.3;
+    const logC   = birch ? '#d8d0b0' : '#6b3c1a';
+    const leafC  = birch ? '#88c878' : (Math.random()<0.5 ? '#2e7a2e' : '#1f6e1f');
+    const h      = Math.floor(rnd(4,8));
 
-    const treeType = Math.random() < 0.7 ? 'oak' : 'birch';
-    const trunkH = Math.floor(rnd(4, 7));
-    const color  = treeType === 'oak' ? '#6b4226' : '#ddd8c4';
-    const leafColor = treeType === 'oak'
-      ? (Math.random() < 0.5 ? '#2e7d32' : '#388e3c')
-      : '#81c784';
+    const g = document.createElement('a-entity');
+    g.setAttribute('position', `${x} 0 ${z}`);
+    g.dataset.tx = x; g.dataset.tz = z;
+    g.dataset.health = 3; g.dataset.chopped = 'false'; g.dataset.trunkH = h;
 
-    const treeGroup = document.createElement('a-entity');
-    treeGroup.setAttribute('position', `${x} 0 ${z}`);
-    treeGroup.dataset.treeType = treeType;
-    treeGroup.dataset.health = 3;
-    treeGroup.dataset.chopped = 'false';
-
-    // Trunk – stack of blocks
-    for (let h = 0; h < trunkH; h++) {
-      const log = document.createElement('a-box');
-      log.setAttribute('position', `0 ${h + 0.5} 0`);
-      log.setAttribute('width', '1'); log.setAttribute('height', '1'); log.setAttribute('depth', '1');
-      log.setAttribute('material', `color:${color}; roughness:0.9`);
-      log.setAttribute('shadow', 'cast:true; receive:true');
-      log.setAttribute('static-body', '');
-      log.classList.add('tree-log');
-      treeGroup.appendChild(log);
+    for(let y=0;y<h;y++){
+      const log = mk('a-box', g);
+      setAttrs(log,{position:`0 ${y+0.5} 0`, width:'1', height:'1', depth:'1',
+        material:`color:${logC}; roughness:0.95`, shadow:'cast:true; receive:false'});
+      log.classList.add('log');
     }
-
-    // Leaf canopy – 3D cluster
-    const leafOffsets = [];
-    for (let lx = -2; lx <= 2; lx++)
-    for (let ly = 0;  ly <= 2; ly++)
-    for (let lz = -2; lz <= 2; lz++) {
-      if (Math.abs(lx)+Math.abs(lz)+Math.abs(ly) > 4) continue;
-      leafOffsets.push([lx, ly, lz]);
+    for(let lx=-2;lx<=2;lx++)
+    for(let ly=0; ly<=2;ly++)
+    for(let lz=-2;lz<=2;lz++){
+      if(Math.abs(lx)+Math.abs(lz)+ly > 4+Math.random()) continue;
+      const lf = mk('a-box', g);
+      setAttrs(lf,{position:`${lx} ${h+ly} ${lz}`, width:'1', height:'1', depth:'1',
+        material:`color:${leafC}; roughness:1; opacity:0.92; transparent:true`});
+      lf.classList.add('leaf');
     }
-    leafOffsets.forEach(([lx,ly,lz]) => {
-      const leaf = document.createElement('a-box');
-      leaf.setAttribute('position', `${lx} ${trunkH + ly} ${lz}`);
-      leaf.setAttribute('width','1'); leaf.setAttribute('height','1'); leaf.setAttribute('depth','1');
-      leaf.setAttribute('material', `color:${leafColor}; roughness:1; opacity:0.95; transparent:true`);
-      leaf.classList.add('tree-leaf');
-      treeGroup.appendChild(leaf);
-    });
-
-    treesEl.appendChild(treeGroup);
-    state.trees.push({ el: treeGroup, health: 3, chopped: false, x, z, trunkH });
+    ct.appendChild(g);
+    TREES.push({el:g, health:3, chopped:false, x, z, trunkH:h});
   }
 }
 
-// ============================================================
-//  ROCKS
-// ============================================================
-function spawnRocks() {
-  for (let i = 0; i < 20; i++) {
+// ── ROCKS ─────────────────────────────────────────────────────
+function spawnRocks(){
+  const ct = document.getElementById('c-terrain');
+  for(let i=0;i<22;i++){
     const x = rnd(-70,70), z = rnd(-70,70);
-    const rock = document.createElement('a-box');
-    rock.setAttribute('position', `${x} ${rnd(0.2,0.6)} ${z}`);
-    rock.setAttribute('width', rnd(0.5,1.5)); rock.setAttribute('height', rnd(0.4,1)); rock.setAttribute('depth', rnd(0.5,1.5));
-    rock.setAttribute('rotation', `0 ${rnd(0,360)} 0`);
-    rock.setAttribute('material', 'color:#888; roughness:0.9');
-    rock.setAttribute('shadow', 'cast:true; receive:true');
-    rock.setAttribute('static-body', '');
-    rock.dataset.item = 'stone';
-    rock.dataset.collectible = 'true';
-    terrainEl.appendChild(rock);
+    const r = addBox(ct, x, rnd(0.2,0.6), z, rnd(0.5,1.5), rnd(0.4,1), rnd(0.5,1.5), '#7a7a7a');
+    r.setAttribute('rotation', `0 ${rnd(0,360)} 0`);
+    r.dataset.rock = 'true'; r.dataset.tx = x; r.dataset.tz = z;
   }
 }
 
-// ============================================================
-//  MOBS
-// ============================================================
-const MOB_DEFS = {
-  wolf:   { color:'#888', eyeColor:'#ff4444', scale:'1 1 1',     height:1,   hp:5, speed:0.025, icon:'🐺' },
-  monkey: { color:'#8B4513', eyeColor:'#222', scale:'0.8 0.8 0.8', height:0.9, hp:4, speed:0.018, icon:'🐒' },
-  deer:   { color:'#c4924a', eyeColor:'#222', scale:'1.2 1.2 1.2', height:1.2, hp:6, speed:0.022, icon:'🦌' },
-  rabbit: { color:'#ddd',   eyeColor:'#ff88aa', scale:'0.5 0.5 0.5', height:0.5, hp:2, speed:0.03, icon:'🐇' },
-  fox:    { color:'#cc6600', eyeColor:'#ffdd00', scale:'0.9 0.9 0.9', height:0.8, hp:3, speed:0.028, icon:'🦊' },
+// ── MOBS ──────────────────────────────────────────────────────
+const MOB_DEF = {
+  wolf:  {c:'#8a8a8a', ec:'#ff3333', sc:1.0,  hp:5, sp:0.025, nm:'Wolf'},
+  monkey:{c:'#7a4010', ec:'#222',    sc:0.85, hp:4, sp:0.018, nm:'Monkey'},
+  deer:  {c:'#c4924a', ec:'#442200', sc:1.1,  hp:6, sp:0.02,  nm:'Deer'},
+  rabbit:{c:'#e0e0e0', ec:'#ff99bb', sc:0.5,  hp:2, sp:0.032, nm:'Rabbit'},
+  fox:   {c:'#cc5500', ec:'#ffdd00', sc:0.9,  hp:3, sp:0.028, nm:'Fox'},
 };
 
-function spawnMobs() {
-  const types = Object.keys(MOB_DEFS);
-  for (let i = 0; i < 18; i++) {
-    const type = types[Math.floor(Math.random() * types.length)];
-    const def  = MOB_DEFS[type];
+function spawnMobs(){
+  const ct    = document.getElementById('c-mobs');
+  const types = Object.keys(MOB_DEF);
+  for(let i=0;i<18;i++){
+    const t = types[i % types.length];
+    const d = MOB_DEF[t];
     let x, z;
-    do { x = rnd(-65,65); z = rnd(-65,65); }
-    while (Math.hypot(x,z) < 10);
+    do{ x = rnd(-65,65); z = rnd(-65,65); } while(Math.hypot(x,z) < 12);
+    const sc = d.sc;
 
-    const mobGroup = document.createElement('a-entity');
-    mobGroup.setAttribute('position', `${x} ${def.height/2} ${z}`);
-    mobGroup.setAttribute('scale', def.scale);
+    const g = document.createElement('a-entity');
+    g.setAttribute('position', `${x} ${sc*0.6} ${z}`);
+    g.setAttribute('scale', `${sc} ${sc} ${sc}`);
 
-    // Body
-    const body = document.createElement('a-box');
-    body.setAttribute('width','0.8'); body.setAttribute('height','0.9'); body.setAttribute('depth','1.4');
-    body.setAttribute('material', `color:${def.color}; roughness:0.9`);
-    body.setAttribute('shadow','cast:true; receive:true');
-    mobGroup.appendChild(body);
-
-    // Head
-    const head = document.createElement('a-box');
-    head.setAttribute('position','0 0.7 0.5');
-    head.setAttribute('width','0.7'); head.setAttribute('height','0.65'); head.setAttribute('depth','0.7');
-    head.setAttribute('material', `color:${def.color}; roughness:0.9`);
-    mobGroup.appendChild(head);
-
-    // Eyes
-    [-0.18, 0.18].forEach(ex => {
-      const eye = document.createElement('a-sphere');
-      eye.setAttribute('position',`${ex} 0.78 0.85`);
-      eye.setAttribute('radius','0.07');
-      eye.setAttribute('material',`color:${def.eyeColor}; shader:flat`);
-      mobGroup.appendChild(eye);
+    // body
+    const body = mk('a-box', g);
+    setAttrs(body,{width:'0.9', height:'0.8', depth:'1.3',
+      material:`color:${d.c}; roughness:0.9`, shadow:'cast:true; receive:false'});
+    // head
+    const head = mk('a-box', g);
+    setAttrs(head,{position:'0 0.75 0.45', width:'0.7', height:'0.65', depth:'0.65',
+      material:`color:${d.c}; roughness:0.9`});
+    // eyes
+    [-0.17, 0.17].forEach(ex=>{
+      const eye = mk('a-sphere', g);
+      setAttrs(eye,{position:`${ex} 0.82 0.78`, radius:'0.07',
+        material:`color:${d.ec}; shader:flat`});
     });
-
-    // Legs
-    [[-0.25,-0.6,-0.35],[0.25,-0.6,-0.35],[-0.25,-0.6,0.35],[0.25,-0.6,0.35]].forEach(([lx,ly,lz]) => {
-      const leg = document.createElement('a-box');
-      leg.setAttribute('position',`${lx} ${ly} ${lz}`);
-      leg.setAttribute('width','0.2'); leg.setAttribute('height','0.5'); leg.setAttribute('depth','0.2');
-      leg.setAttribute('material',`color:${def.color}; roughness:0.9`);
-      mobGroup.appendChild(leg);
+    // legs
+    [[-0.28,-0.65,-0.3],[0.28,-0.65,-0.3],[-0.28,-0.65,0.3],[0.28,-0.65,0.3]].forEach(([lx,ly,lz])=>{
+      const leg = mk('a-box', g);
+      setAttrs(leg,{position:`${lx} ${ly} ${lz}`, width:'0.22', height:'0.55', depth:'0.22',
+        material:`color:${d.c}; roughness:0.9`});
     });
-
-    // Tail for fox/wolf
-    if (type === 'fox' || type === 'wolf') {
-      const tail = document.createElement('a-box');
-      tail.setAttribute('position','0 0.2 -0.8');
-      tail.setAttribute('rotation','30 0 0');
-      tail.setAttribute('width','0.15'); tail.setAttribute('height','0.15'); tail.setAttribute('depth','0.5');
-      tail.setAttribute('material',`color:${type==='fox'?'#ff9900':def.color}; roughness:0.9`);
-      mobGroup.appendChild(tail);
+    // tail
+    if(t==='wolf' || t==='fox'){
+      const tail = mk('a-box', g);
+      setAttrs(tail,{position:'0 0.15 -0.8', rotation:'25 0 0',
+        width:'0.18', height:'0.18', depth:'0.55',
+        material:`color:${t==='fox'?'#ff8800':d.c}; roughness:0.9`});
     }
-
-    // Antlers for deer
-    if (type === 'deer') {
-      [-0.2,0.2].forEach(ax => {
-        const ant = document.createElement('a-cylinder');
-        ant.setAttribute('position',`${ax} 1.1 0.5`);
-        ant.setAttribute('radius','0.04'); ant.setAttribute('height','0.5');
-        ant.setAttribute('rotation','0 0 ax>0?15:-15');
-        ant.setAttribute('material','color:#5a3a1a; roughness:0.9');
-        mobGroup.appendChild(ant);
+    // antlers
+    if(t==='deer'){
+      [-0.22, 0.22].forEach(ax=>{
+        const ant = mk('a-cylinder', g);
+        setAttrs(ant,{position:`${ax} 1.1 0.45`, radius:'0.035', height:'0.55',
+          material:'color:#5a3010; roughness:0.9'});
       });
     }
+    // name label
+    const lbl = mk('a-text', g);
+    setAttrs(lbl,{value:d.nm, position:'0 1.6 0', align:'center',
+      color:'#ffff88', width:'2.5', 'look-at':'[camera]'});
 
-    mobGroup.dataset.mobType = type;
-    mobGroup.dataset.hp = def.hp;
-    mobsEl.appendChild(mobGroup);
-
-    state.mobs.push({
-      el: mobGroup, type, hp: def.hp, speed: def.speed,
-      vx: (Math.random()-0.5)*0.02, vz: (Math.random()-0.5)*0.02,
-      x, z, wanderTimer: 0, state: 'wander',
+    ct.appendChild(g);
+    MOBS.push({
+      el:g, type:t, hp:d.hp, sp:d.sp, x, z, sc,
+      vx:(Math.random()-0.5)*0.015, vz:(Math.random()-0.5)*0.015,
+      wt:Math.floor(rnd(60,160))
     });
   }
 }
 
-// ============================================================
-//  GAME LOOP
-// ============================================================
-function startGameLoop() {
-  let last = performance.now();
-  function loop(now) {
-    const dt = Math.min((now - last) / 16.67, 3);
-    last = now;
-
-    updateMobs(dt);
-    updateDroppedItems();
-    applySimpleGravity();
-    updateHUD();
-    updateClouds(dt);
-
-    animFrame = requestAnimationFrame(loop);
-  }
-  animFrame = requestAnimationFrame(loop);
-}
-
-// ============================================================
-//  SIMPLE GRAVITY (player stays on ground)
-// ============================================================
-function applySimpleGravity() {
-  if (!playerEl) return;
-  const pos = playerEl.getAttribute('position');
-  const minY = 0;
-  if (pos.y < minY) {
-    playerEl.setAttribute('position', { x: pos.x, y: minY, z: pos.z });
-  }
-  // Clamp to world bounds
-  const cx = Math.max(-85, Math.min(85, pos.x));
-  const cz = Math.max(-85, Math.min(85, pos.z));
-  if (cx !== pos.x || cz !== pos.z) {
-    playerEl.setAttribute('position', { x: cx, y: pos.y, z: cz });
+// ── CLOUDS ────────────────────────────────────────────────────
+function buildClouds(){
+  const ct = document.getElementById('c-clouds');
+  for(let i=0;i<16;i++){
+    const g = document.createElement('a-entity');
+    g.setAttribute('position', `${rnd(-85,85)} ${rnd(24,38)} ${rnd(-85,85)}`);
+    for(let j=0;j<Math.floor(rnd(3,6));j++){
+      const b = mk('a-box', g);
+      setAttrs(b,{position:`${rnd(-3,3)} ${rnd(-0.5,0.5)} ${rnd(-2,2)}`,
+        width:rnd(3,8), height:rnd(1.5,3), depth:rnd(2,6),
+        material:'color:#ffffff; opacity:0.86; transparent:true; roughness:1; shader:flat'});
+    }
+    ct.appendChild(g);
   }
 }
 
-// ============================================================
-//  MOB AI
-// ============================================================
-function updateMobs(dt) {
-  if (!playerEl) return;
-  const pPos = playerEl.getAttribute('position');
-
-  state.mobs.forEach(mob => {
-    if (!mob.el.parentNode) return;
-    const mPos = mob.el.getAttribute('position');
-    const dist = Math.hypot(pPos.x - mPos.x, pPos.z - mPos.z);
-
-    mob.wanderTimer -= dt;
-    if (mob.wanderTimer <= 0) {
-      mob.wanderTimer = rnd(60,180);
-      const angle = Math.random() * Math.PI * 2;
-      mob.vx = Math.cos(angle) * mob.speed;
-      mob.vz = Math.sin(angle) * mob.speed;
+// ── GAME LOOP ─────────────────────────────────────────────────
+function startLoop(){
+  function tick(now){
+    const dt = Math.min((now - lastT) / 16.67, 3);
+    lastT = now;
+    if(lastT > 0){
+      mobAI(dt);
+      driftClouds(dt);
+      floatDrops();
+      groundPlayer();
+      updateHUD();
     }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
 
-    // Flee if player too close (wolf attacks, others flee)
-    if (dist < 8 && mob.type !== 'wolf') {
-      const dx = mPos.x - pPos.x, dz = mPos.z - pPos.z;
-      const d = Math.hypot(dx, dz) || 1;
-      mob.vx = (dx/d) * mob.speed * 2;
-      mob.vz = (dz/d) * mob.speed * 2;
+function groundPlayer(){
+  const p = document.getElementById('player'); if(!p) return;
+  const pos = p.getAttribute('position');
+  if(pos.y < 0)
+    p.setAttribute('position',{x:Math.max(-84,Math.min(84,pos.x)), y:0, z:Math.max(-84,Math.min(84,pos.z))});
+}
+
+// ── MOB AI ────────────────────────────────────────────────────
+function mobAI(dt){
+  const pl = document.getElementById('player'); if(!pl) return;
+  const pp = pl.getAttribute('position');
+  MOBS.forEach(m=>{
+    if(!m.el.isConnected) return;
+    const mp   = m.el.getAttribute('position');
+    const dist = Math.hypot(pp.x - mp.x, pp.z - mp.z);
+    m.wt -= dt;
+    if(m.wt <= 0){
+      m.wt = rnd(60,180);
+      const a = Math.random() * Math.PI * 2;
+      m.vx = Math.cos(a) * m.sp; m.vz = Math.sin(a) * m.sp;
     }
-    if (dist < 6 && mob.type === 'wolf') {
-      const dx = pPos.x - mPos.x, dz = pPos.z - mPos.z;
-      const d = Math.hypot(dx, dz) || 1;
-      mob.vx = (dx/d) * mob.speed * 1.5;
-      mob.vz = (dz/d) * mob.speed * 1.5;
+    if(dist < 7 && m.type !== 'wolf'){
+      const dx = mp.x - pp.x, dz = mp.z - pp.z, d = Math.hypot(dx,dz)||1;
+      m.vx = (dx/d)*m.sp*2.2; m.vz = (dz/d)*m.sp*2.2;
     }
-
-    // Move
-    const nx = Math.max(-75, Math.min(75, mPos.x + mob.vx * dt));
-    const nz = Math.max(-75, Math.min(75, mPos.z + mob.vz * dt));
-    mob.el.setAttribute('position', { x: nx, y: mPos.y, z: nz });
-
-    // Face direction
-    if (Math.abs(mob.vx) + Math.abs(mob.vz) > 0.001) {
-      const angle = Math.atan2(mob.vx, mob.vz) * (180/Math.PI);
-      mob.el.setAttribute('rotation', `0 ${angle} 0`);
+    if(dist < 5 && m.type === 'wolf'){
+      const dx = pp.x - mp.x, dz = pp.z - mp.z, d = Math.hypot(dx,dz)||1;
+      m.vx = (dx/d)*m.sp*1.6; m.vz = (dz/d)*m.sp*1.6;
     }
-
-    // Leg animation (bob)
-    const legs = mob.el.querySelectorAll('a-box');
-    // simple bob
-    mob.el.setAttribute('position', { x: nx, y: 0.5 + Math.sin(performance.now()*0.003 + mob.x)*0.04, z: nz });
+    const nx  = Math.max(-74, Math.min(74, mp.x + m.vx*dt));
+    const nz  = Math.max(-74, Math.min(74, mp.z + m.vz*dt));
+    const bob = Math.sin(performance.now()*0.003 + m.x)*0.04;
+    m.el.setAttribute('position',{x:nx, y:m.sc*0.6+bob, z:nz});
+    m.x = nx; m.z = nz;
+    if(Math.abs(m.vx)+Math.abs(m.vz) > 0.001){
+      const ang = Math.atan2(m.vx, m.vz)*(180/Math.PI);
+      m.el.setAttribute('rotation',`0 ${ang} 0`);
+    }
   });
 }
 
-// ============================================================
-//  DROPPED ITEMS FLOAT & SPIN
-// ============================================================
-function updateDroppedItems() {
-  const t = performance.now() * 0.001;
-  state.droppedItems.forEach((item, idx) => {
-    if (!item.el.parentNode) { state.droppedItems.splice(idx,1); return; }
-    const base = item.baseY || 0.4;
-    item.el.setAttribute('position', {
-      x: item.x, y: base + Math.sin(t * 2 + idx) * 0.12, z: item.z
-    });
-    item.el.setAttribute('rotation', { x: 0, y: t * 90 + idx*30, z: 0 });
-  });
-}
-
-// ============================================================
-//  CLOUDS drift
-// ============================================================
-function updateClouds(dt) {
-  const cloudsEl = document.getElementById('clouds');
-  if (!cloudsEl) return;
-  Array.from(cloudsEl.children).forEach((c, i) => {
+function driftClouds(dt){
+  const ct = document.getElementById('c-clouds'); if(!ct) return;
+  Array.from(ct.children).forEach(c=>{
     const p = c.getAttribute('position');
-    let nx = p.x + 0.005 * dt;
-    if (nx > 100) nx = -100;
-    c.setAttribute('position', { x: nx, y: p.y, z: p.z });
+    let nx = p.x + 0.006*dt; if(nx > 100) nx = -100;
+    c.setAttribute('position',{x:nx, y:p.y, z:p.z});
   });
 }
 
-// ============================================================
-//  CHOP TREE
-// ============================================================
-function chopNearestTree() {
-  if (state.chopCooldown) return;
-  const pPos = playerEl.getAttribute('position');
-  let nearest = null, nearDist = state.interactRange;
-
-  state.trees.forEach(t => {
-    if (t.chopped) return;
-    const d = Math.hypot(pPos.x - t.x, pPos.z - t.z);
-    if (d < nearDist) { nearDist = d; nearest = t; }
-  });
-
-  if (!nearest) { showHint('No tree in range!'); return; }
-
-  nearest.health--;
-  showHint(`Chopping! (${nearest.health} hits left)`);
-  
-  // Shake animation
-  shakeEl(nearest.el);
-
-  if (nearest.health <= 0) {
-    fellTree(nearest);
+function floatDrops(){
+  const t = performance.now()*0.001;
+  for(let i=DROPS.length-1;i>=0;i--){
+    const d = DROPS[i];
+    if(!d.el.isConnected){ DROPS.splice(i,1); continue; }
+    d.el.setAttribute('position',{x:d.x, y:0.4+Math.sin(t*2+i*0.8)*0.14, z:d.z});
+    d.el.setAttribute('rotation',{x:0, y:t*55+i*45, z:0});
   }
-
-  state.chopCooldown = true;
-  setTimeout(() => state.chopCooldown = false, 600);
 }
 
-function shakeEl(el) {
-  const orig = el.getAttribute('position');
+// ── HUD ───────────────────────────────────────────────────────
+function updateHUD(){
+  document.getElementById('hwd').textContent = INV.wood;
+  document.getElementById('hlf').textContent = INV.leaf;
+  document.getElementById('hst').textContent = INV.stone;
+  document.getElementById('hmt').textContent = INV.meat;
+  document.getElementById('iwd').textContent = INV.wood;
+  document.getElementById('ilf').textContent = INV.leaf;
+  document.getElementById('ist').textContent = INV.stone;
+  document.getElementById('imt').textContent = INV.meat;
+  document.getElementById('dwood').textContent = '🪵 Wood: ' + INV.wood;
+  const p = document.getElementById('player');
+  if(p){
+    const pos = p.getAttribute('position');
+    document.getElementById('dpos').textContent =
+      `POS: ${pos.x.toFixed(0)}, ${pos.y.toFixed(0)}, ${pos.z.toFixed(0)}`;
+  }
+}
+
+// ── CHOP ──────────────────────────────────────────────────────
+function chop(){
+  if(chopCD) return;
+  const pp = document.getElementById('player').getAttribute('position');
+  let best = null, bd = 999;
+  TREES.forEach(t=>{
+    if(t.chopped) return;
+    const d = Math.hypot(pp.x - t.x, pp.z - t.z);
+    if(d < 5.5 && d < bd){ bd = d; best = t; }
+  });
+  if(!best){ hint('No tree in range! Walk closer 🌲'); return; }
+  best.health--;
+  hint(`Chopping! ${best.health} hit${best.health!==1?'s':''} left 🪓`);
+  shake(best.el);
+  chopCD = true; setTimeout(()=> chopCD = false, 500);
+  if(best.health <= 0) fellTree(best);
+}
+
+function shake(el){
   let i = 0;
-  const iv = setInterval(() => {
-    el.setAttribute('position', { x: orig.x + Math.sin(i*3)*0.15, y: orig.y, z: orig.z });
-    i++;
-    if (i > 8) { el.setAttribute('position', orig); clearInterval(iv); }
-  }, 50);
+  const p = {...el.getAttribute('position')};
+  const iv = setInterval(()=>{
+    el.setAttribute('position',{x:p.x+Math.sin(i*5)*0.12, y:p.y, z:p.z});
+    if(++i > 10){ el.setAttribute('position', p); clearInterval(iv); }
+  }, 40);
 }
 
-function fellTree(tree) {
+function fellTree(tree){
   tree.chopped = true;
-  showHint('Tree chopped! Wood dropped!');
+  hint('Tree felled! Press F to collect wood 🪵');
+  const leaves = [...tree.el.querySelectorAll('.leaf')];
+  leaves.forEach((l,i)=> setTimeout(()=>{
+    l.setAttribute('animation','property:scale; to:0 0 0; dur:250; easing:easeInQuad');
+    setTimeout(()=> l.isConnected && l.remove(), 260);
+  }, i*20));
+  const logs = [...tree.el.querySelectorAll('.log')];
+  logs.forEach((l,i)=> setTimeout(()=>{
+    l.setAttribute('animation','property:position; to:0 -0.5 0; dur:350; easing:easeInQuad');
+    setTimeout(()=> l.isConnected && l.remove(), 360);
+  }, i*50));
+  setTimeout(()=>{
+    for(let i=0;i<tree.trunkH;i++) dropItem('wood', tree.x+rnd(-1.2,1.2), tree.z+rnd(-1.2,1.2));
+    dropItem('leaf', tree.x+rnd(-1,1), tree.z+rnd(-1,1));
+    const stump = addBox(document.getElementById('c-terrain'), tree.x,0.2,tree.z, 1,0.4,1,'#4a2808');
+    stump.setAttribute('shadow','cast:true; receive:true');
+  }, 600);
+}
 
-  // Remove leaves first
-  const leaves = tree.el.querySelectorAll('.tree-leaf');
-  leaves.forEach((l, i) => {
-    setTimeout(() => {
-      l.setAttribute('animation', 'property:scale; to:0 0 0; dur:300; easing:easeInQuad');
-      setTimeout(() => l.parentNode && l.parentNode.removeChild(l), 320);
-    }, i * 30);
-  });
+// ── DROP ITEM ─────────────────────────────────────────────────
+const DROP_CLR = {wood:'#7a4010', leaf:'#2a7a2a', stone:'#888888', meat:'#cc3333'};
+function dropItem(type, x, z){
+  const ct = document.getElementById('c-drops');
+  const b  = mk('a-box', ct);
+  setAttrs(b,{position:`${x} 0.4 ${z}`, width:'0.38', height:'0.38', depth:'0.38',
+    material:`color:${DROP_CLR[type]||'#aaa'}; roughness:0.85`});
+  b.dataset.itype = type;
+  DROPS.push({el:b, type, x, z});
+}
 
-  // Make logs fall (animate down)
-  const logs = tree.el.querySelectorAll('.tree-log');
-  logs.forEach((l, i) => {
-    setTimeout(() => {
-      l.setAttribute('animation__fall', `property:position; to:0 ${-0.5} 0; dur:400; easing:easeInQuad`);
-      setTimeout(() => {
-        if (l.parentNode) l.parentNode.removeChild(l);
-      }, 420);
-    }, i * 60);
-  });
-
-  // Drop wood blocks
-  const woodCount = tree.trunkH;
-  setTimeout(() => {
-    for (let i = 0; i < woodCount; i++) {
-      spawnDrop('wood', tree.x + rnd(-1,1), tree.z + rnd(-1,1));
+// ── COLLECT ───────────────────────────────────────────────────
+function collect(){
+  const pp = document.getElementById('player').getAttribute('position');
+  let n = 0;
+  for(let i=DROPS.length-1;i>=0;i--){
+    const d = DROPS[i]; if(!d.el.isConnected){ DROPS.splice(i,1); continue; }
+    if(Math.hypot(pp.x-d.x, pp.z-d.z) < 5){
+      INV[d.type] = (INV[d.type]||0) + 1;
+      d.el.setAttribute('animation','property:scale; to:0 0 0; dur:180; easing:easeInBack');
+      setTimeout(()=> d.el.isConnected && d.el.remove(), 190);
+      DROPS.splice(i,1); n++;
     }
-    spawnDrop('leaf', tree.x + rnd(-1,1), tree.z + rnd(-1,1));
-    // Plant stump
-    plantStump(tree.x, tree.z);
-  }, 500);
-}
-
-function plantStump(x, z) {
-  const stump = document.createElement('a-box');
-  stump.setAttribute('position', `${x} 0.25 ${z}`);
-  stump.setAttribute('width','1'); stump.setAttribute('height','0.5'); stump.setAttribute('depth','1');
-  stump.setAttribute('material','color:#4a2e0e; roughness:0.95');
-  stump.setAttribute('shadow','cast:true; receive:true');
-  stump.setAttribute('static-body', '');
-  terrainEl.appendChild(stump);
-}
-
-// ============================================================
-//  SPAWN DROP
-// ============================================================
-function spawnDrop(type, x, z) {
-  const colors = { wood:'#8B4513', leaf:'#2d7d2d', food:'#cc4444', stone:'#888' };
-  const box = document.createElement('a-box');
-  box.setAttribute('position', `${x} 0.4 ${z}`);
-  box.setAttribute('width','0.4'); box.setAttribute('height','0.4'); box.setAttribute('depth','0.4');
-  box.setAttribute('material', `color:${colors[type]||'#888'}; roughness:0.8`);
-  box.dataset.item = type;
-  box.dataset.collectible = 'true';
-
-  droppedEl.appendChild(box);
-  state.droppedItems.push({ el: box, type, x, z, baseY: 0.4 });
-}
-
-// ============================================================
-//  COLLECT NEARBY ITEMS
-// ============================================================
-function collectNearby() {
-  if (!playerEl) return;
-  const pPos = playerEl.getAttribute('position');
-  let collected = 0;
-
-  state.droppedItems.forEach((item, idx) => {
-    if (!item.el.parentNode) return;
-    const d = Math.hypot(pPos.x - item.x, pPos.z - item.z);
-    if (d < state.interactRange) {
-      state.inventory[item.type] = (state.inventory[item.type]||0) + 1;
-      item.el.setAttribute('animation','property:scale; to:0 0 0; dur:200; easing:easeInBack');
-      setTimeout(() => item.el.parentNode && item.el.parentNode.removeChild(item.el), 220);
-      collected++;
-    }
-  });
-
-  // Remove from array
-  state.droppedItems = state.droppedItems.filter(i => i.el.parentNode);
-
-  // Collect rocks (stone)
-  const rocks = document.querySelectorAll('[data-collectible="true"]');
-  rocks.forEach(r => {
-    const rp = r.getAttribute('position');
-    if (!rp) return;
-    const d = Math.hypot(pPos.x - rp.x, pPos.z - rp.z);
-    if (d < 3) {
-      const type = r.dataset.item || 'stone';
-      state.inventory[type] = (state.inventory[type]||0) + 1;
-      r.parentNode && r.parentNode.removeChild(r);
-      collected++;
-    }
-  });
-
-  if (collected > 0) showHint(`+${collected} items collected!`);
-  else showHint('Nothing nearby to collect');
-}
-
-// ============================================================
-//  INTERACT (chop + collect combo)
-// ============================================================
-function interact() {
-  chopNearestTree();
-  // Also collect very close items automatically
-  if (!playerEl) return;
-  const pPos = playerEl.getAttribute('position');
-  state.droppedItems.forEach(item => {
-    if (!item.el.parentNode) return;
-    const d = Math.hypot(pPos.x - item.x, pPos.z - item.z);
-    if (d < 2.5) {
-      state.inventory[item.type] = (state.inventory[item.type]||0) + 1;
-      item.el.setAttribute('animation','property:scale; to:0 0 0; dur:200');
-      setTimeout(() => item.el.parentNode && item.el.parentNode.removeChild(item.el), 220);
-    }
-  });
-  state.droppedItems = state.droppedItems.filter(i => i.el.parentNode);
-}
-
-// ============================================================
-//  HUD UPDATE
-// ============================================================
-function updateHUD() {
-  document.getElementById('wood-ct').textContent = state.inventory.wood || 0;
-  document.getElementById('leaf-ct').textContent = state.inventory.leaf || 0;
-  document.getElementById('food-ct').textContent = state.inventory.food || 0;
-  document.getElementById('stone-ct').textContent = state.inventory.stone || 0;
-  document.getElementById('wood-count').textContent = `🪵 Wood: ${state.inventory.wood||0}`;
-
-  if (playerEl) {
-    const p = playerEl.getAttribute('position');
-    document.getElementById('pos-display').textContent =
-      `POS: ${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)}`;
   }
-
-  // Inventory panel
-  document.getElementById('inv-wood').textContent  = state.inventory.wood  || 0;
-  document.getElementById('inv-leaf').textContent  = state.inventory.leaf  || 0;
-  document.getElementById('inv-food').textContent  = state.inventory.food  || 0;
-  document.getElementById('inv-stone').textContent = state.inventory.stone || 0;
+  document.querySelectorAll('[data-rock]').forEach(r=>{
+    const rp = r.getAttribute('position'); if(!rp) return;
+    if(Math.hypot(pp.x-rp.x, pp.z-rp.z) < 3){ INV.stone++; r.remove(); n++; }
+  });
+  hint(n > 0 ? `+${n} item${n>1?'s':''} collected! 🎒` : 'Nothing nearby to collect');
 }
 
-// ============================================================
-//  HINT
-// ============================================================
-let hintTimeout;
-function showHint(msg) {
-  const el = document.getElementById('action-hint');
-  el.textContent = msg;
-  el.classList.add('show');
-  clearTimeout(hintTimeout);
-  hintTimeout = setTimeout(() => el.classList.remove('show'), 2200);
+// ── HINT ──────────────────────────────────────────────────────
+let hintT;
+function hint(msg){
+  const el = document.getElementById('hint');
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(hintT); hintT = setTimeout(()=> el.classList.remove('on'), 2400);
 }
 
-// ============================================================
-//  INVENTORY TOGGLE
-// ============================================================
-function toggleInventory() {
-  state.inventoryOpen = !state.inventoryOpen;
-  document.getElementById('inventory-panel').style.display = state.inventoryOpen ? 'block' : 'none';
-}
+// ── INVENTORY ─────────────────────────────────────────────────
+function toggleInv(){ invOpen=!invOpen; document.getElementById('inv-panel').style.display=invOpen?'block':'none'; }
+function closeInv(){ invOpen=false; document.getElementById('inv-panel').style.display='none'; }
 
-// ============================================================
-//  KEYBOARD CONTROLS
-// ============================================================
-document.addEventListener('keydown', e => {
+// ── INPUT ─────────────────────────────────────────────────────
+document.addEventListener('keydown', e=>{
   const k = e.key.toLowerCase();
-  if (k === 'e') interact();
-  if (k === 'f') collectNearby();
-  if (k === 'i') toggleInventory();
-  if (k === 'escape') {
-    if (state.inventoryOpen) toggleInventory();
-  }
+  if(k==='e'){ chop(); collect(); }
+  if(k==='f') collect();
+  if(k==='i') toggleInv();
+  if(k==='escape') closeInv();
 });
+document.addEventListener('click', ()=>{ if(!invOpen) chop(); });
 
-// ============================================================
-//  CLICK TO CHOP / COLLECT
-// ============================================================
-document.addEventListener('click', () => {
-  if (state.inventoryOpen) return;
-  interact();
-});
-
-// ============================================================
-//  HELPERS
-// ============================================================
-function rnd(a, b) { return a + Math.random() * (b - a); }
-
-function makeBlock(parent, x, y, z, w, h, d, color, shadow=true) {
-  const box = document.createElement('a-box');
-  box.setAttribute('position', `${x} ${y} ${z}`);
-  box.setAttribute('width', w); box.setAttribute('height', h); box.setAttribute('depth', d);
-  box.setAttribute('material', `color:${color}; roughness:0.9`);
-  if (shadow) box.setAttribute('shadow', 'cast:true; receive:true');
-  parent.appendChild(box);
-  return box;
+// ── HELPERS ───────────────────────────────────────────────────
+function rnd(a,b){ return a + Math.random()*(b-a); }
+function mk(tag, parent){ const el=document.createElement(tag); parent.appendChild(el); return el; }
+function setAttrs(el, obj){ Object.entries(obj).forEach(([k,v])=> el.setAttribute(k,v)); return el; }
+function addBox(parent, x,y,z, w,h,d, color){
+  return setAttrs(mk('a-box',parent),{
+    position:`${x} ${y} ${z}`, width:w, height:h, depth:d,
+    material:`color:${color}; roughness:0.92`
+  });
 }
 </script>
 </body>
